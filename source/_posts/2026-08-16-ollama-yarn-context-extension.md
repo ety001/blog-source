@@ -134,7 +134,42 @@ TEMPLATE {{ .Prompt }}
 
 一个现实限制：1M 上下文 + 视觉编码同时使用会 OOM（视觉编码需要额外显存缓冲）。实测 512K + 视觉没问题，1M 下纯文本没问题。如果需要 1M 长上下文 + 视觉，得换更大的内存设备，或者把 KV 再压一压。
 
-## 六、总结
+## 六、补充：外部客户端接入的隐藏限制
+
+模型调好之后，还有个小插曲。另一台机器把懒猫算力仓的 Ollama 配成了 OpenAI 兼容的推理端点，跑 Hermes 之类的 AI 客户端。客户端在上下文较长时会做"压缩"操作（把历史对话总结成摘要），压缩请求一次会发几万 tokens。
+
+结果压缩一直失败，报错：
+
+```
+request (24697 tokens) exceeds the available context size (8192 tokens)
+```
+
+排查后发现是第二个"数字陷阱"：**Ollama 的 OpenAI 兼容 API 默认上下文是 OLLAMA_CONTEXT_LENGTH 环境变量，默认 8192**。客户端走 `/v1/chat/completions` 时不传 `num_ctx` 参数（OpenAI 格式里没有这个字段），Ollama 就用 8192 兜底——哪怕模型本身支持 1M。
+
+而我们前面改了 GGUF 的 `context_length` 元数据，客户端从模型信息里读到"这个模型支持 1M"，于是放心发大请求，结果被服务器的默认值卡住。
+
+修复同样走 compose override，把默认上下文调大：
+
+```yaml
+services:
+  ollama:
+    environment:
+      - OLLAMA_KV_CACHE_TYPE=q4_0
+      - OLLAMA_CONTEXT_LENGTH=131072
+```
+
+调成 128K 是因为：q4_0 KV 下 128K 大约 2GB/seq，内存无压力，同时覆盖了客户端压缩请求的规模（几万 tokens 级别）。如果以后客户端对话更长，再往上调即可；显式传 `num_ctx` 的请求不受这个默认值影响，仍然可以到 1M。
+
+这个坑的启示：**GGUF 元数据说"模型支持多少上下文"是一回事，服务器端实际允许多少是另一回事**。Ollama 有两个不同的"上下文数字"：
+
+| 数字 | 位置 | 作用 |
+|------|------|------|
+| `context_length`（GGUF 元数据） | 模型文件里 | 告诉调度器模型上限，决定 `num_ctx` 钳制值 |
+| `OLLAMA_CONTEXT_LENGTH`（环境变量） | 服务器配置 | OpenAI 兼容 API 的默认上下文，客户端不传参时兜底 |
+
+排查这类问题先分清客户端走到的是哪条 API 路径、有没有显式传 `num_ctx`，再看对应的那个"上下文数字"。
+
+## 七、总结
 
 这次折腾的核心收获：
 
@@ -143,6 +178,7 @@ TEMPLATE {{ .Prompt }}
 3. **大上下文的真正敌人是 KV cache 内存**，q8_0 → q4_0 是最有效的调优手段
 4. **嵌入式设备的 earlyoom 会让 OOM 排查更难**，`terminated` 不等于崩溃，先查内存守护
 5. **Docker Compose override 是改第三方服务参数的安全姿势**，不动原始配置，可随时回退
+6. **模型支持多少上下文 ≠ 服务器默认允许多少**，GGUF 元数据管 `num_ctx` 钳制，`OLLAMA_CONTEXT_LENGTH` 管 API 默认值，两套数字都要对齐
 
 整个过程踩的坑已经整理成内部 skill，下次给其他模型做上下文扩展可以直接复用。
 
