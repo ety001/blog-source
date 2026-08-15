@@ -1,7 +1,7 @@
 ---
 author: ety001
 title: Harmony Next 使用 L2TP IPSec PSK VPN
-date: 2025-08-21 0：00：0jjj0
+date: 2025-08-21 00:00:00
 layout: post
 tags:
 - 经验
