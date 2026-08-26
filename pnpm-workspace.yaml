@@ -1,0 +1,6 @@
+# hexo-util 的 postinstall 脚本默认被 pnpm 拒绝执行;
+# pnpm 10 起需要显式批准,pnpm 11 起未批准会直接导致 install 失败(ERR_PNPM_IGNORED_BUILDS)
+onlyBuiltDependencies:
+  - hexo-util
+allowBuilds:
+  hexo-util: true
