@@ -1,6 +1,6 @@
 ---
 author: ety001
-title: 用本地算力仓跑完 15.6 小时编码会话后，我把 4MB 日志拆了一遍
+title: 用懒猫算力仓x2跑完 15.6 小时编码会话后，我把 4MB 日志拆了一遍
 date: 2026-11-30 21:40:00
 layout: post
 tags:
@@ -14,7 +14,7 @@ tags:
 
 # 引子
 
-最近我在本地算力仓上部署了 `Inkling 2 Mini Uncensored`，通过自建中转代理（Magpie）接入 `pi coding agent`，干了一整天真实的全栈开发活——给我的自托管音乐播放器项目 MultiTune 补齐 MCP 服务能力并发布 `v0.0.11`。
+最近我在[懒猫算力仓x2](https://lazycat.cloud/ai-pod)上部署了 `Inkling 2 Mini Uncensored`，通过自建中转代理（Magpie）接入 `pi coding agent`，干了一整天真实的全栈开发活——给我的自托管音乐播放器项目 MultiTune 补齐 MCP 服务能力并发布 `v0.0.11`。
 
 先说让人意外的结论：**这个本地模型的工程交付质量相当稳**。
 
@@ -56,7 +56,7 @@ tags:
 | 160k – 200k | **21.1 tok/s** | 38.4 tok/s |
 | 200k – 240k | **18.0 tok/s** | 36.2 tok/s |
 
-结论很直观：在本地算力仓上，上下文一旦超过 160k，KV Cache 读写压力会让解码速度直接腰斩（从 30–50 tok/s 跌到 18 tok/s 左右）。**让本地模型长期泡在高上下文里，是双倍惩罚——既吃显存带宽，又拉高每轮延迟。**
+结论很直观：在[懒猫算力仓x2](https://lazycat.cloud/ai-pod)上，上下文一旦超过 160k，KV Cache 读写压力会让解码速度直接腰斩（从 30–50 tok/s 跌到 18 tok/s 左右）。**让本地模型长期泡在高上下文里，是双倍惩罚——既吃显存带宽，又拉高每轮延迟。**
 
 ---
 
@@ -155,7 +155,7 @@ tags:
 
 ### 2. 固定单一本地模型 + 给思考加上硬上限
 
-- 长会话不要走多模型路由组，直接固定指向 `Inkling 2 Mini Uncensored`（或者干脆在 `models.json` 配一个直连本地算力仓的独立 provider，省掉代理层过滤字段、吞掉 `cached_tokens` 的问题）。
+- 长会话不要走多模型路由组，直接固定指向 `Inkling 2 Mini Uncensored`（或者干脆在 `models.json` 配一个直连[懒猫算力仓x2](https://lazycat.cloud/ai-pod)的独立 provider，省掉代理层过滤字段、吞掉 `cached_tokens` 的问题）。
 - `pi` v1.6.0 已原生支持 `compat.thinkingTokenBudgetField`，可直接向本地推理引擎传递单轮思考上限：
   - **vLLM**：`"thinkingTokenBudgetField": "thinking_token_budget"`
   - **llama.cpp**：`"thinkingTokenBudgetField": "thinking_budget_tokens"`
@@ -186,7 +186,7 @@ tags:
 
 ---
 
-## 第二层：本地算力仓与代理层优化
+## 第二层：懒猫算力仓x2与代理层优化
 
 1. **跨 User Turn 自动剥离历史 Reasoning**
    - **服务端根治**：检查本地推理端点的 Jinja chat template，参考 DeepSeek-R1 / Qwen3 的标准做法——**只保留当前 user turn 内多步工具调用之间的 interleaved thinking，丢弃更早 user turn 的历史 `reasoning`/`reasoning_content`**。既不破坏单轮工具链的前缀 KV 命中，又彻底根治几十万过期思考堆积上下文的问题。
